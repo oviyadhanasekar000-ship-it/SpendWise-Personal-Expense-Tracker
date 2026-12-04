@@ -154,6 +154,8 @@ export default function App() {
               session={session}
               expenses={expenses}
               monthlyBudget={monthlyBudget}
+              onUpdateExpense={handleUpdateExpense}
+              onDeleteExpense={handleDeleteExpense}
               onNavigate={setActiveView}
             />
           )}

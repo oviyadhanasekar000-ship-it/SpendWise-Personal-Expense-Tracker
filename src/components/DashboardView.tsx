@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   AlertTriangle,
@@ -7,21 +7,39 @@ import {
   Receipt,
   TrendingDown,
   ShieldCheck,
+  Pencil,
+  Trash2,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 import {
   AppView,
   CATEGORY_COLORS,
   Expense,
+  ExpenseCategory,
   UserSession,
   formatDisplayDate,
   formatINR,
   getCurrentMonthPrefix,
 } from '../types/expense';
+import { EditExpenseModal } from './EditExpenseModal';
+import { DeleteExpenseModal } from './DeleteExpenseModal';
 
 interface DashboardViewProps {
   session: UserSession;
   expenses: Expense[];
   monthlyBudget: number;
+  onUpdateExpense: (
+    id: string,
+    updates: {
+      title: string;
+      description: string;
+      amount: number;
+      category: ExpenseCategory;
+      date: string;
+    }
+  ) => void;
+  onDeleteExpense: (id: string) => void;
   onNavigate: (view: AppView) => void;
 }
 
@@ -29,8 +47,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   session,
   expenses,
   monthlyBudget,
+  onUpdateExpense,
+  onDeleteExpense,
   onNavigate,
 }) => {
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
   const currentMonthPrefix = getCurrentMonthPrefix();
 
   const currentMonthLabel = useMemo(() => {
@@ -71,6 +95,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ? 'bg-[#F59E0B]'
       : 'bg-[#39FF14]';
 
+  const handleSaveEdit = (
+    id: string,
+    updates: {
+      title: string;
+      description: string;
+      amount: number;
+      category: ExpenseCategory;
+      date: string;
+    }
+  ) => {
+    onUpdateExpense(id, updates);
+    setStatusMessage(
+      `Updated "${updates.title}" (${formatINR(updates.amount)}).`
+    );
+    setEditingExpense(null);
+  };
+
+  const handleConfirmDelete = (id: string) => {
+    const target = deletingExpense;
+    onDeleteExpense(id);
+    if (target) {
+      setStatusMessage(
+        `Deleted "${target.title}" (${formatINR(target.amount)}).`
+      );
+    }
+    setDeletingExpense(null);
+  };
+
   return (
     <div className="space-y-6">
       {/* Welcome Header */}
@@ -96,6 +148,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
       </div>
+
+      {statusMessage && (
+        <div
+          role="status"
+          className="rounded-xl border border-[#39FF14]/45 bg-[#39FF14]/10 px-4 py-3 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2.5 text-sm text-[#E6EFEA]">
+            <CheckCircle2 className="w-4 h-4 text-[#39FF14] shrink-0" />
+            <span>{statusMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusMessage(null)}
+            aria-label="Dismiss notification"
+            className="p-1 text-[#8D9B93] hover:text-[#E6EFEA] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Budget Alert Banner */}
       {isOverBudget && (
@@ -227,7 +299,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Recent Transactions Section */}
+      {/* Recent Transactions Section with inline Edit & Delete */}
       <section className="terminal-panel rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-[#39FF14]/15 flex items-center justify-between gap-4">
           <div>
@@ -244,7 +316,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={() => onNavigate('transactions')}
             className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-[#39FF14] hover:text-[#6DFF52] transition-colors whitespace-nowrap cursor-pointer"
           >
-            <span>View All</span>
+            <span>View All Transactions</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -273,7 +345,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 key={expense.id}
                 className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[#101814] transition-colors"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[#E6EFEA] truncate">
                     {expense.title}
                   </p>
@@ -294,14 +366,52 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 </div>
 
-                <p className="font-mono text-sm font-semibold text-[#E6EFEA] tabular-nums whitespace-nowrap shrink-0">
-                  {formatINR(expense.amount)}
-                </p>
+                <div className="flex items-center gap-3 shrink-0">
+                  <p className="font-mono text-sm font-semibold text-[#E6EFEA] tabular-nums whitespace-nowrap">
+                    {formatINR(expense.amount)}
+                  </p>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingExpense(expense)}
+                      aria-label={`Edit ${expense.title}`}
+                      title="Edit expense"
+                      className="p-1.5 rounded-md border border-[#39FF14]/20 text-[#A3B3AA] hover:text-[#39FF14] hover:border-[#39FF14]/50 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeletingExpense(expense)}
+                      aria-label={`Delete ${expense.title}`}
+                      title="Delete expense"
+                      className="p-1.5 rounded-md border border-[#39FF14]/20 text-[#A3B3AA] hover:text-[#F87171] hover:border-[#EF4444]/50 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
         )}
       </section>
+
+      {editingExpense && (
+        <EditExpenseModal
+          expense={editingExpense}
+          onClose={() => setEditingExpense(null)}
+          onSave={handleSaveEdit}
+        />
+      )}
+
+      {deletingExpense && (
+        <DeleteExpenseModal
+          expense={deletingExpense}
+          onCancel={() => setDeletingExpense(null)}
+          onConfirm={handleConfirmDelete}
+        />
+      )}
     </div>
   );
 };

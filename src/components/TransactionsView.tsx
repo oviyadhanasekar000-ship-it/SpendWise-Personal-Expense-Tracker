@@ -6,7 +6,6 @@ import {
   X,
   ArrowUpDown,
   PlusCircle,
-  AlertTriangle,
   CheckCircle2,
 } from 'lucide-react';
 import {
@@ -18,6 +17,8 @@ import {
   formatDisplayDate,
   formatINR,
 } from '../types/expense';
+import { EditExpenseModal } from './EditExpenseModal';
+import { DeleteExpenseModal } from './DeleteExpenseModal';
 
 interface TransactionsViewProps {
   expenses: Expense[];
@@ -48,16 +49,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  // Edit modal state
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editDescription, setEditDescription] = useState('');
-  const [editAmount, setEditAmount] = useState('');
-  const [editCategory, setEditCategory] = useState<ExpenseCategory>('Food');
-  const [editDate, setEditDate] = useState('');
-  const [editError, setEditError] = useState<string | null>(null);
-
-  // Delete confirmation modal state
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
 
   const filteredExpenses = useMemo(() => {
@@ -67,7 +59,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         const matchesQuery =
           !q ||
           item.title.toLowerCase().includes(q) ||
-          item.description.toLowerCase().includes(q);
+          (item.description || '').toLowerCase().includes(q);
         const matchesCat =
           categoryFilter === 'All' || item.category === categoryFilter;
         return matchesQuery && matchesCat;
@@ -95,71 +87,31 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     [filteredExpenses]
   );
 
-  const openEditModal = (expense: Expense) => {
-    setEditingExpense(expense);
-    setEditTitle(expense.title);
-    setEditDescription(expense.description || '');
-    setEditAmount(String(expense.amount));
-    setEditCategory(expense.category);
-    setEditDate(expense.date);
-    setEditError(null);
-  };
-
-  const handleSaveEdit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingExpense) return;
-
-    const trimmedTitle = editTitle.trim();
-    const trimmedDescription = editDescription.trim();
-    const parsed = Number(editAmount);
-
-    if (!trimmedTitle) {
-      setEditError('Title is required.');
-      return;
+  const handleSaveEdit = (
+    id: string,
+    updates: {
+      title: string;
+      description: string;
+      amount: number;
+      category: ExpenseCategory;
+      date: string;
     }
-    if (trimmedTitle.length > 100) {
-      setEditError('Title must be 100 characters or fewer.');
-      return;
-    }
-    if (trimmedDescription.length > 240) {
-      setEditError('Description must be 240 characters or fewer.');
-      return;
-    }
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setEditError('Enter a valid amount greater than ₹0.');
-      return;
-    }
-    if (parsed > 10000000) {
-      setEditError('Amount cannot exceed ₹1,00,00,000.');
-      return;
-    }
-    if (!editDate) {
-      setEditError('Date is required.');
-      return;
-    }
-
-    const roundedAmount = Math.round(parsed * 100) / 100;
-    onUpdateExpense(editingExpense.id, {
-      title: trimmedTitle,
-      description: trimmedDescription,
-      amount: roundedAmount,
-      category: editCategory,
-      date: editDate,
-    });
+  ) => {
+    onUpdateExpense(id, updates);
     setStatusMessage(
-      `Updated "${trimmedTitle}" (${formatINR(roundedAmount)}).`
+      `Updated "${updates.title}" (${formatINR(updates.amount)}).`
     );
     setEditingExpense(null);
   };
 
-  const handleConfirmDelete = () => {
-    if (!deletingExpense) return;
-    const deletedTitle = deletingExpense.title;
-    const deletedAmount = deletingExpense.amount;
-    onDeleteExpense(deletingExpense.id);
-    setStatusMessage(
-      `Deleted "${deletedTitle}" (${formatINR(deletedAmount)}).`
-    );
+  const handleConfirmDelete = (id: string) => {
+    const target = deletingExpense;
+    onDeleteExpense(id);
+    if (target) {
+      setStatusMessage(
+        `Deleted "${target.title}" (${formatINR(target.amount)}).`
+      );
+    }
     setDeletingExpense(null);
   };
 
@@ -341,7 +293,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         <div className="inline-flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => openEditModal(expense)}
+                            onClick={() => setEditingExpense(expense)}
                             aria-label={`Edit ${expense.title}`}
                             title="Edit expense"
                             className="p-1.5 rounded-md border border-[#39FF14]/20 text-[#A3B3AA] hover:text-[#39FF14] hover:border-[#39FF14]/50 transition-colors cursor-pointer"
@@ -399,7 +351,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => openEditModal(expense)}
+                      onClick={() => setEditingExpense(expense)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#39FF14]/25 text-xs font-mono text-[#A3B3AA] hover:text-[#39FF14]"
                     >
                       <Pencil className="w-3 h-3" />
@@ -421,203 +373,20 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         )}
       </section>
 
-      {/* Edit Modal */}
       {editingExpense && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-expense-heading"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
-        >
-          <div className="w-full max-w-md terminal-panel rounded-xl p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <h2
-                id="edit-expense-heading"
-                className="font-mono text-lg font-semibold text-[#E6EFEA]"
-              >
-                Edit Expense
-              </h2>
-              <button
-                type="button"
-                onClick={() => setEditingExpense(null)}
-                aria-label="Close modal"
-                className="p-1.5 rounded-md text-[#8D9B93] hover:text-[#E6EFEA] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {editError && (
-              <p className="rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#FCA5A5]">
-                {editError}
-              </p>
-            )}
-
-            <form onSubmit={handleSaveEdit} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="edit-title"
-                  className="block text-xs font-mono text-[#A3B3AA] mb-1.5"
-                >
-                  Title
-                </label>
-                <input
-                  id="edit-title"
-                  type="text"
-                  maxLength={100}
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full rounded-lg bg-[#050807] border border-[#39FF14]/25 px-3.5 py-2 text-sm text-[#E6EFEA] focus:outline-none focus:border-[#39FF14]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="edit-amount"
-                    className="block text-xs font-mono text-[#A3B3AA] mb-1.5"
-                  >
-                    Amount (₹)
-                  </label>
-                  <input
-                    id="edit-amount"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={editAmount}
-                    onChange={(e) => setEditAmount(e.target.value)}
-                    className="w-full rounded-lg bg-[#050807] border border-[#39FF14]/25 px-3.5 py-2 font-mono text-sm text-[#E6EFEA] tabular-nums focus:outline-none focus:border-[#39FF14]"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="edit-date"
-                    className="block text-xs font-mono text-[#A3B3AA] mb-1.5"
-                  >
-                    Date
-                  </label>
-                  <input
-                    id="edit-date"
-                    type="date"
-                    value={editDate}
-                    onChange={(e) => setEditDate(e.target.value)}
-                    className="w-full rounded-lg bg-[#050807] border border-[#39FF14]/25 px-3.5 py-2 font-mono text-sm text-[#E6EFEA] focus:outline-none focus:border-[#39FF14]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="edit-category"
-                  className="block text-xs font-mono text-[#A3B3AA] mb-1.5"
-                >
-                  Category
-                </label>
-                <select
-                  id="edit-category"
-                  value={editCategory}
-                  onChange={(e) =>
-                    setEditCategory(e.target.value as ExpenseCategory)
-                  }
-                  className="w-full rounded-lg bg-[#050807] border border-[#39FF14]/25 px-3.5 py-2 text-sm text-[#E6EFEA] focus:outline-none focus:border-[#39FF14]"
-                >
-                  {EXPENSE_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="edit-description"
-                    className="block text-xs font-mono text-[#A3B3AA]"
-                  >
-                    Description
-                  </label>
-                  <span className="font-mono text-[11px] text-[#8D9B93] tabular-nums">
-                    {editDescription.length}/240
-                  </span>
-                </div>
-                <textarea
-                  id="edit-description"
-                  rows={3}
-                  maxLength={240}
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  placeholder="Optional notes..."
-                  className="w-full rounded-lg bg-[#050807] border border-[#39FF14]/25 px-3.5 py-2 text-sm text-[#E6EFEA] placeholder:text-[#56635C] focus:outline-none focus:border-[#39FF14] resize-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingExpense(null)}
-                  className="rounded-lg border border-[#39FF14]/25 px-4 py-2 font-mono text-xs text-[#A3B3AA] hover:text-[#E6EFEA] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#39FF14] hover:bg-[#52FF33] text-[#050807] font-mono text-xs font-semibold px-4 py-2 cursor-pointer"
-                >
-                  Save Changes
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <EditExpenseModal
+          expense={editingExpense}
+          onClose={() => setEditingExpense(null)}
+          onSave={handleSaveEdit}
+        />
       )}
 
-      {/* Delete Confirmation Modal */}
       {deletingExpense && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-expense-heading"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
-        >
-          <div className="w-full max-w-sm terminal-panel rounded-xl p-6 space-y-4">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-[#F87171] shrink-0 mt-0.5" />
-              <div>
-                <h2
-                  id="delete-expense-heading"
-                  className="font-mono text-base font-semibold text-[#E6EFEA]"
-                >
-                  Delete Expense?
-                </h2>
-                <p className="text-xs text-[#A3B3AA] mt-1 leading-relaxed">
-                  Are you sure you want to remove{' '}
-                  <span className="text-[#E6EFEA] font-medium">
-                    {deletingExpense.title}
-                  </span>{' '}
-                  ({formatINR(deletingExpense.amount)})? This action cannot be undone.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeletingExpense(null)}
-                className="rounded-lg border border-[#39FF14]/25 px-4 py-2 font-mono text-xs text-[#A3B3AA] hover:text-[#E6EFEA] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                className="rounded-lg bg-[#EF4444] hover:bg-[#DC2626] text-white font-mono text-xs font-semibold px-4 py-2 cursor-pointer"
-              >
-                Confirm Delete
-              </button>
-            </div>
-          </div>
-        </div>
+        <DeleteExpenseModal
+          expense={deletingExpense}
+          onCancel={() => setDeletingExpense(null)}
+          onConfirm={handleConfirmDelete}
+        />
       )}
     </div>
   );
