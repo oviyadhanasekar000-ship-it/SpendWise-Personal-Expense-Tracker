@@ -27,6 +27,7 @@ function createSeedExpenses(userId: string): Expense[] {
   const items: Array<{
     id: string;
     title: string;
+    description: string;
     amount: number;
     category: ExpenseCategory;
     date: string;
@@ -34,6 +35,7 @@ function createSeedExpenses(userId: string): Expense[] {
     {
       id: 'exp-seed-1',
       title: 'Campus Canteen Lunch & Coffee',
+      description: 'Afternoon thali meal and cold brew between lectures.',
       amount: 240,
       category: 'Food',
       date: getRelativeDateISO(0, currentDay),
@@ -41,6 +43,7 @@ function createSeedExpenses(userId: string): Expense[] {
     {
       id: 'exp-seed-2',
       title: 'Metro Card Recharge',
+      description: 'Monthly smart card top-up for daily college commute.',
       amount: 600,
       category: 'Travel',
       date: getRelativeDateISO(0, d1),
@@ -48,6 +51,7 @@ function createSeedExpenses(userId: string): Expense[] {
     {
       id: 'exp-seed-3',
       title: 'Operating Systems Textbook & Lab Manual',
+      description: 'Printed lab workbook and reference textbook from campus store.',
       amount: 1450,
       category: 'Education',
       date: getRelativeDateISO(0, d2),
@@ -55,6 +59,7 @@ function createSeedExpenses(userId: string): Expense[] {
     {
       id: 'exp-seed-4',
       title: 'Broadband & Mobile Data Plan',
+      description: 'Monthly fiber internet and 5G recharge.',
       amount: 999,
       category: 'Bills',
       date: getRelativeDateISO(0, 1),
@@ -62,6 +67,7 @@ function createSeedExpenses(userId: string): Expense[] {
     {
       id: 'exp-seed-5',
       title: 'Pharmacy & Vitamin Supplements',
+      description: 'Multivitamins and basic first-aid supplies.',
       amount: 520,
       category: 'Health',
       date: getRelativeDateISO(1, 18),
@@ -69,6 +75,7 @@ function createSeedExpenses(userId: string): Expense[] {
     {
       id: 'exp-seed-6',
       title: 'Weekend Movie Tickets',
+      description: 'Evening show tickets and snacks with friends.',
       amount: 680,
       category: 'Entertainment',
       date: getRelativeDateISO(1, 11),
@@ -76,6 +83,7 @@ function createSeedExpenses(userId: string): Expense[] {
     {
       id: 'exp-seed-7',
       title: 'Mechanical Keyboard Keycaps',
+      description: 'PBT replacement keycap set for coding setup.',
       amount: 1890,
       category: 'Shopping',
       date: getRelativeDateISO(2, 22),
@@ -83,6 +91,7 @@ function createSeedExpenses(userId: string): Expense[] {
     {
       id: 'exp-seed-8',
       title: 'Semester Reference Guides',
+      description: 'Database management and computer networks exam guides.',
       amount: 1200,
       category: 'Education',
       date: getRelativeDateISO(2, 9),
@@ -90,6 +99,7 @@ function createSeedExpenses(userId: string): Expense[] {
     {
       id: 'exp-seed-9',
       title: 'Hostel Mess & Snacks',
+      description: 'Monthly hostel mess subscription and late-night snacks.',
       amount: 3100,
       category: 'Food',
       date: getRelativeDateISO(3, 14),
@@ -102,6 +112,18 @@ function createSeedExpenses(userId: string): Expense[] {
     createdAt: nowIso,
     updatedAt: nowIso,
   }));
+}
+
+function deduplicateExpenses(expenses: Expense[]): Expense[] {
+  const seen = new Set<string>();
+  const unique: Expense[] = [];
+  for (const item of expenses) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      unique.push(item);
+    }
+  }
+  return unique;
 }
 
 export function getStoredSession(): UserSession | null {
@@ -151,22 +173,45 @@ export function loadExpenses(userId: string): Expense[] {
     }
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is Expense =>
+    const normalized: Expense[] = [];
+    for (const item of parsed) {
+      if (
         item &&
         typeof item.id === 'string' &&
         typeof item.title === 'string' &&
         typeof item.amount === 'number' &&
+        Number.isFinite(item.amount) &&
         typeof item.category === 'string' &&
         typeof item.date === 'string'
-    );
+      ) {
+        normalized.push({
+          id: item.id,
+          userId: typeof item.userId === 'string' ? item.userId : userId,
+          title: item.title,
+          description: typeof item.description === 'string' ? item.description : '',
+          amount: item.amount,
+          category: item.category as ExpenseCategory,
+          date: item.date,
+          createdAt:
+            typeof item.createdAt === 'string'
+              ? item.createdAt
+              : new Date().toISOString(),
+          updatedAt:
+            typeof item.updatedAt === 'string'
+              ? item.updatedAt
+              : new Date().toISOString(),
+        });
+      }
+    }
+    return deduplicateExpenses(normalized);
   } catch {
     return [];
   }
 }
 
 export function saveExpenses(expenses: Expense[]): void {
-  localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+  const unique = deduplicateExpenses(expenses);
+  localStorage.setItem(EXPENSES_KEY, JSON.stringify(unique));
 }
 
 export function loadMonthlyBudget(): number {

@@ -11,6 +11,7 @@ import {
 interface AddExpenseViewProps {
   onAddExpense: (data: {
     title: string;
+    description: string;
     amount: number;
     category: ExpenseCategory;
     date: string;
@@ -20,6 +21,7 @@ interface AddExpenseViewProps {
 
 interface FieldErrors {
   title?: string;
+  description?: string;
   amount?: string;
   date?: string;
 }
@@ -29,6 +31,7 @@ export const AddExpenseView: React.FC<AddExpenseViewProps> = ({
   onNavigate,
 }) => {
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('Food');
   const [date, setDate] = useState(getTodayISO());
@@ -41,9 +44,14 @@ export const AddExpenseView: React.FC<AddExpenseViewProps> = ({
 
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      nextErrors.title = 'Expense title or description is required.';
+      nextErrors.title = 'Expense title is required.';
     } else if (trimmedTitle.length > 100) {
       nextErrors.title = 'Title must be 100 characters or fewer.';
+    }
+
+    const trimmedDescription = description.trim();
+    if (trimmedDescription.length > 240) {
+      nextErrors.description = 'Description must be 240 characters or fewer.';
     }
 
     const parsedAmount = Number(amount);
@@ -68,6 +76,7 @@ export const AddExpenseView: React.FC<AddExpenseViewProps> = ({
     const roundedAmount = Math.round(parsedAmount * 100) / 100;
     onAddExpense({
       title: trimmedTitle,
+      description: trimmedDescription,
       amount: roundedAmount,
       category,
       date,
@@ -77,6 +86,7 @@ export const AddExpenseView: React.FC<AddExpenseViewProps> = ({
       `Saved "${trimmedTitle}" (${formatINR(roundedAmount)}) under ${category}.`
     );
     setTitle('');
+    setDescription('');
     setAmount('');
     setDate(getTodayISO());
   };
@@ -122,7 +132,7 @@ export const AddExpenseView: React.FC<AddExpenseViewProps> = ({
             htmlFor="expense-title"
             className="block text-xs font-mono font-medium text-[#A3B3AA] mb-1.5"
           >
-            Expense Title or Description
+            Expense Title
           </label>
           <input
             id="expense-title"
@@ -210,6 +220,32 @@ export const AddExpenseView: React.FC<AddExpenseViewProps> = ({
               );
             })}
           </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label
+              htmlFor="expense-description"
+              className="block text-xs font-mono font-medium text-[#A3B3AA]"
+            >
+              Description (Optional)
+            </label>
+            <span className="font-mono text-[11px] text-[#8D9B93] tabular-nums">
+              {description.length}/240
+            </span>
+          </div>
+          <textarea
+            id="expense-description"
+            rows={3}
+            maxLength={240}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Add optional notes such as vendor, payment method, or items bought..."
+            className="w-full rounded-lg bg-[#050807] border border-[#39FF14]/25 px-3.5 py-2.5 text-sm text-[#E6EFEA] placeholder:text-[#56635C] focus:outline-none focus:border-[#39FF14] focus:ring-1 focus:ring-[#39FF14]/50 transition-colors resize-none"
+          />
+          {errors.description && (
+            <p className="mt-1.5 text-xs text-[#F87171]">{errors.description}</p>
+          )}
         </div>
 
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-end gap-3 border-t border-[#39FF14]/15">

@@ -58,16 +58,22 @@ export default function App() {
 
   const handleAddExpense = (data: {
     title: string;
+    description: string;
     amount: number;
     category: ExpenseCategory;
     date: string;
   }) => {
     if (!session) return;
     const now = new Date().toISOString();
+    const generatedId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `exp-${crypto.randomUUID()}`
+        : `exp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const newExpense: Expense = {
-      id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: generatedId,
       userId: session.userId,
       title: data.title,
+      description: data.description,
       amount: data.amount,
       category: data.category,
       date: data.date,
@@ -85,6 +91,7 @@ export default function App() {
     id: string,
     updates: {
       title: string;
+      description: string;
       amount: number;
       category: ExpenseCategory;
       date: string;

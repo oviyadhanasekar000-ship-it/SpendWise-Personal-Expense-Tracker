@@ -277,6 +277,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <p className="text-sm font-medium text-[#E6EFEA] truncate">
                     {expense.title}
                   </p>
+                  {expense.description && (
+                    <p className="text-xs text-[#A3B3AA] truncate mt-0.5">
+                      {expense.description}
+                    </p>
+                  )}
                   <div className="flex items-center gap-2 text-xs text-[#8D9B93] mt-0.5">
                     <span
                       style={{ color: CATEGORY_COLORS[expense.category] }}

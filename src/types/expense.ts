@@ -34,6 +34,7 @@ export interface Expense {
   id: string;
   userId: string;
   title: string;
+  description: string;
   amount: number;
   category: ExpenseCategory;
   date: string; // YYYY-MM-DD
