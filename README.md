@@ -146,3 +146,6 @@ Use the scripts defined in `package.json`:
 
 - **Local Demo Storage:** All expenses (`spendwise_demo_expenses_v1`) and monthly budget settings (`spendwise_demo_budget_v1`) are stored locally in your browser's `localStorage`. On first launch, a set of sample expenses is seeded so charts and tables can be evaluated immediately; all entries can be edited or deleted.
 - **No Cloud Backend Yet:** Firebase Authentication and Cloud Firestore are not yet configured in this version. To enable multi-device cloud accounts and private per-user Firestore persistence in a future update, provision a Firebase project, enable the Email/Password provider in Firebase Authentication, and connect the Firebase SDK with user-scoped Firestore security rules.
+
+## Assignment 4 - Git Workflow
+This project demonstrates Git branching, commits, merging and version control.
