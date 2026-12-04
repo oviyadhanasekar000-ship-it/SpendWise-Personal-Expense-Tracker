@@ -1,0 +1,6 @@
+{
+  "name": "SpendWise – Personal Expense Tracker",
+  "description": "A sleek cyberpunk terminal-inspired personal expense tracker with monthly budgeting, transaction management, and spending analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
